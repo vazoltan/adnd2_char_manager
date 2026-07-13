@@ -1,0 +1,96 @@
+========================================================
+  AD&D 2E KARAKTERKEZELŐ - Kiadási jegyzetek
+  Verzió: 0.9.0
+  Megjelenés: 2026
+========================================================
+
+Karakterek
+---------
+- Karakter létrehozása és szerkesztése
+- 7 faj támogatása: ember, tünde, féltünde, törp, gnóm, félork, hobbit
+- 8 kaszt: harcos, varázsló, pap, csavargó, lovag, vándor, bárd, druida
+- Többkasztos (pl. harcos/varázsló) és duplakasztos karakterek
+- Kasztkövetelmények automatikus ellenőrzése (tulajdonság, faj, jellem)
+- Jellemrendszer: 9 jellem (törvényes/semleges/kaotikus x jó/semleges/gonosz)
+
+Tulajdonságok és módosítók
+---------------------------
+- Erő (STR) módosítók: találat, sebzés, teherbírás, ajtónyitás, rúdok emelése
+- Kivételes erő (18/xx) teljes támogatása a PHB táblázatok alapján
+- Ügyesség (DEX) módosítók: reakció, támadás, védelem
+- Állóképesség (CON) módosítók: életerő bónusz, újraélesztés, rendszer sokk
+- Intelligencia (INT) módosítók: varázslatszint, tanulási esély
+- Bölcsesség (WIS) módosítók: mágikus védelem, pap varázslat bónusz
+- Karizma (CHA) módosítók: reakció, kísérők, hűség
+- Fajspecifikus módosítók és képességek (pl. tünde immunitás)
+
+Harci rendszer
+--------------
+- THAC0 automatikus számítás kaszt és szint alapján
+- Páncélérték (AC) számítás
+- Mentődobás táblázatok (bénulás, bot/pálca, kővé válás, lélegzet, varázslat)
+- 20-as kritikus találat és 1-es elhibázás
+- Kezdeményezés dobás (1d6 + fegyver sebesség + DEX)
+- Támadásdobás módosítók (fegyver képzettség, DEX, kit bónusz)
+- Sebzésdobás módosítók (STR, kit bónusz)
+- Harci napló (az összes dobás rögzítve)
+
+Fegyverek
+---------
+- 26+ fegyver a PHB-ből (közelharc és lőfegyver)
+- Automatikus sebzés számítás (kis/nagy lény)
+- Fegyver sebesség faktor
+- Fegyverkategória és méret
+
+Páncélok
+--------
+- 11 páncéltípus (pikkelypáncéltől a teljes lemezvértezetig)
+- Pajzs támogatás
+- Maximális DEX bónusz korlát
+- Varázslatsikertelenség százalék
+- Mozgásbüntetés
+
+Varázslatok
+-----------
+- Varázsló varázslatok (1-3. szint): Varázslövedék, Pajzs, Égő kezek, Tűzgolyó, Villámsugár, Láthatatlanság, stb.
+- Pap varázslatok (1-3. szint): Könnyű sebek gyógyítása, Súlyos sebek, Kritikus sebek, Hit pajzsa
+- Varázslat komponensek, hatótáv, időtartam, terület és mentődobás adatok
+- Varázslat iskolák (Boszorkányság, Illúzió, Védelem, Necromancy, stb.)
+
+Képzettségek
+------------
+- 26 nem fegyver képzettség (akrobatika, állatidomítás, csapdák, gyógyítás, követés, stb.)
+- 5 képzettségi szint (alapképzettség → nagymester)
+- Automatikus THAC0 és sebzés bónusz számítás
+
+Felszerelés kezelés
+-------------------
+- Tárgyak hozzáadása, szerkesztése és törlése
+- Súly, mennyiség, érték nyilvántartás
+- Fegyver slot és nem-fegyver slot kezelés
+- Páncél és pajzs automatikus AC számítás
+
+Adatkezelés
+-----------
+- Karakterek JSON importálása és exportálása
+- Automatikus adatbázis mentés
+- Frissítés ellenőrzés (auto-updater)
+- Offline működés
+
+Felület
+-------
+- Magyar nyelvű kezelőfelület
+- Reszponzív dizájn (800px+ablak)
+- Splash képernyő induláskor
+- Sötét téma (#1a1a2e háttér)
+
+Technikai jellemzők
+-------------------
+- Electron 28 asztali alkalmazás
+- React + TypeScript frontend
+- Express-kompatibilis mini HTTP keretrendszer (230 sor)
+- SQLite (better-sqlite3) adatbázis
+- Szerverfüggőségek optimalizálása (pruning: 66MB → 12MB)
+- Locale fájlok takarítása (54 → 2, -35MB)
+- NSIS telepítő (70MB)
+- Automatikus frissítés (electron-updater)

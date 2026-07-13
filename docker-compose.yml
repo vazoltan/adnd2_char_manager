@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - JWT_SECRET=${JWT_SECRET:-e8756d86c67c7adb5db77723e4bc85306f246e15aaef3d38d89f3be97eac921e}
+      - DB_PATH=/app/data/adnd.db
+    volumes:
+      - adnd-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  adnd-data:

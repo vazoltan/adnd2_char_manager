@@ -1,0 +1,33 @@
+========================================================
+  AD&D 2E KARAKTERKEZELŐ - Bemutatkozás
+========================================================
+
+Az AD&D 2E Karakterkezelő egy teljes funkcionalitású asztali alkalmazás
+a Advanced Dungeons & Dragons 2nd Edition szerepjáték szabályrendszeréhez.
+A program a klasszikus papíralapú karakterlapok digitális megfelelője,
+amely automatikusan számítja ki az összes módosítót, harci értéket
+és mentődobást a szabálykönyvek pontos táblázatai alapján.
+
+Készítsd el kedvenc karakteredet, kezeld a felszerelésedet, varázslataidat
+és kövesd nyomon a harci naplódat -- mindent egy helyen, magyarul.
+
+Az alkalmazás offline működik, telepítés után azonnal használható,
+és automatikusan frissíti magát, ha új verzió érhető el.
+
+Főbb jellemzők:
+- 7 faj (ember, tünde, féltünde, törp, gnóm, félork, hobbit)
+- 8 kaszt (harcos, varázsló, pap, csavargó, lovag, vándor, bárd, druida)
+- Többkasztos és duplakasztos karakterek támogatása
+- Teljes AD&D 2E harci rendszer (THAC0, AC, mentődobások, kezdeményezés)
+- 26+ nem fegyver képzettség a PHB-ből
+- Több mint 20 fegyver és 11 páncéltípus a szabálykönyvek alapján
+- Varázslatok kezelése (varázsló és pap varázslatok 1-3. szintig)
+- Automatikus tulajdonság-módosító számítás (STR, DEX, CON, INT, WIS, CHA)
+- Kit (csapat) bónuszok támogatása
+- Teherbírás (encumbrance) számítás
+- Karakterek importálása és exportálása JSON formátumban
+- Magyar nyelvű felület és fordítás
+
+Technológia: Electron + React + TypeScript + SQLite
+Verzió: 0.9.0
+Licenc: Szabadon használható

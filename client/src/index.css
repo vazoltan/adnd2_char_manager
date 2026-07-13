@@ -1,0 +1,347 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Crimson Text', serif;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Cinzel', serif;
+  }
+}
+
+@layer components {
+  @keyframes parchment-shimmer {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  .parchment-bg {
+    background: linear-gradient(135deg, #f5e6d0 0%, #edd5b0 25%, #fdf8f0 50%, #edd5b0 75%, #f5e6d0 100%);
+    background-size: 400% 400%;
+    animation: parchment-shimmer 20s ease infinite;
+  }
+
+  .dark .parchment-bg {
+    background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 25%, #1a1a1a 50%, #2d2d2d 75%, #1a1a1a 100%);
+    background-size: 400% 400%;
+    animation: parchment-shimmer 20s ease infinite;
+  }
+
+  .border-ornate {
+    border-image: linear-gradient(to right, #8B0000, #DAA520, #8B0000) 1;
+  }
+
+  .text-title {
+    font-family: 'Cinzel', serif;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .btn-primary {
+    @apply bg-adnd-red text-parchment-50 px-4 py-2 rounded font-fantasy font-semibold
+           hover:bg-red-900 transition-colors duration-200 border border-adnd-gold/30;
+  }
+
+  .btn-secondary {
+    @apply bg-parchment-200 dark:bg-gray-700 text-gray-900 dark:text-parchment-100 px-4 py-2 rounded font-fantasy
+           hover:bg-parchment-300 dark:hover:bg-gray-600 transition-colors duration-200 border border-parchment-400 dark:border-gray-600;
+  }
+
+  .btn-gold {
+    @apply bg-adnd-gold text-gray-900 px-4 py-2 rounded font-fantasy font-semibold
+           hover:bg-yellow-500 transition-colors duration-200 border border-yellow-600;
+  }
+
+  .btn-danger {
+    @apply bg-red-800 text-parchment-50 px-4 py-2 rounded font-fantasy
+           hover:bg-red-900 transition-colors duration-200 border border-red-600;
+  }
+
+  .input-field {
+    @apply w-full px-3 py-2 rounded border border-parchment-400 dark:border-gray-600
+           bg-white dark:bg-gray-800 text-gray-900 dark:text-parchment-100
+           focus:ring-2 focus:ring-adnd-gold focus:border-adnd-gold
+           font-body transition-all duration-200;
+  }
+
+  .select-field {
+    @apply w-full px-3 py-2 rounded border border-parchment-400 dark:border-gray-600
+           bg-white dark:bg-gray-800 text-gray-900 dark:text-parchment-100
+           focus:ring-2 focus:ring-adnd-gold focus:border-adnd-gold
+           font-body transition-all duration-200;
+  }
+
+  .card {
+    @apply bg-white dark:bg-gray-800 rounded-lg shadow-md border border-parchment-300 dark:border-gray-700 p-4;
+  }
+
+  .card-ornate {
+    @apply card border-2 border-adnd-gold/30 relative overflow-hidden;
+  }
+
+  .card-ornate::before {
+    content: '';
+    @apply absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-adnd-gold to-transparent;
+  }
+
+  .stat-box {
+    @apply bg-parchment-100 dark:bg-gray-700 rounded border border-parchment-400 dark:border-gray-600 p-2 text-center;
+  }
+
+  .section-title {
+    @apply text-lg font-fantasy font-bold text-adnd-red dark:text-adnd-gold border-b-2 border-adnd-gold/30 pb-1 mb-3;
+  }
+
+  .combat-log-entry {
+    @apply border-l-4 border-adnd-gold pl-3 py-2 mb-2 bg-parchment-50 dark:bg-gray-700/50 rounded-r;
+  }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-parchment-200 dark:bg-gray-800;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-parchment-500 dark:bg-gray-600 rounded;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-parchment-600 dark:bg-gray-500;
+  }
+}
+
+@media print {
+  /* === Általános === */
+  @page {
+    margin: 1.2cm 1.5cm;
+    size: A4 portrait;
+  }
+
+  html, body {
+    background: white !important;
+    color: black !important;
+    font-size: 11pt !important;
+    line-height: 1.4 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* === Minden UI elem elrejtése === */
+  .no-print,
+  nav, header, footer,
+  button, .btn-primary, .btn-secondary, .btn-gold, .btn-danger,
+  a[href], input, select, textarea, option,
+  [role="navigation"],
+  .fixed, .modal,
+  .toast, [class*="toast"],
+  ::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  /* Linkek szövegként maradnak */
+  a {
+    text-decoration: none !important;
+    color: black !important;
+  }
+
+  /* === Karakterlap tároló === */
+  #character-sheet {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #character-sheet > .card-ornate {
+    box-shadow: none !important;
+    border: 2px solid black !important;
+    border-radius: 0 !important;
+    padding: 0.8cm !important;
+    background: white !important;
+    page-break-inside: auto;
+  }
+
+  #character-sheet .mb-6 {
+    page-break-inside: avoid;
+  }
+
+  #character-sheet .grid-cols-2 {
+    page-break-inside: avoid;
+  }
+
+  /* === Címsorok === */
+  .section-title {
+    color: black !important;
+    font-size: 12pt !important;
+    border-bottom: 1px solid black !important;
+    padding-bottom: 2pt !important;
+    margin-bottom: 6pt !important;
+  }
+
+  h1, h2, h3, h4 {
+    color: black !important;
+  }
+
+  h1 {
+    font-size: 16pt !important;
+    border-bottom: 2px solid black !important;
+    padding-bottom: 4pt !important;
+    margin-bottom: 10pt !important;
+  }
+
+  h2 {
+    font-size: 14pt !important;
+  }
+
+  /* === Tulajdonság mezők === */
+  .stat-box {
+    background: white !important;
+    border: 1px solid black !important;
+    box-shadow: none !important;
+    border-radius: 2pt !important;
+    padding: 4pt 6pt !important;
+  }
+
+  .stat-box div[class*="text-adnd-red"],
+  .stat-box div[class*="text-adnd-gold"] {
+    color: black !important;
+  }
+
+  .stat-box .text-gray-500,
+  .stat-box .text-gray-600,
+  .stat-box .text-gray-400 {
+    color: #444 !important;
+  }
+
+  /* === Táblázatok === */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 9pt !important;
+    page-break-inside: auto;
+  }
+
+  th {
+    background: #f0f0f0 !important;
+    color: black !important;
+    font-weight: bold !important;
+    border: 1px solid black !important;
+    padding: 3pt 4pt !important;
+    text-align: center !important;
+  }
+
+  td {
+    border: 1px solid #999 !important;
+    padding: 2pt 4pt !important;
+    color: black !important;
+  }
+
+  tr {
+    page-break-inside: avoid;
+  }
+
+  tr.bg-adnd-gold\/10,
+  tr.bg-adnd-gold\/5 {
+    background: #e8e8e8 !important;
+  }
+
+  td.text-adnd-red,
+  td.text-adnd-gold,
+  th.text-adnd-red,
+  th.text-adnd-gold {
+    color: black !important;
+  }
+
+  /* === Módosító részletek === */
+  .grid-cols-1\.md\:grid-cols-3 > div,
+  [class*="bg-parchment-"] {
+    background: white !important;
+    border: 1px solid #ccc !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+  }
+
+  /* === Háttértörténet === */
+  .italic {
+    border-left: 2px solid #999 !important;
+    padding-left: 8pt !important;
+  }
+
+  /* === Rácsok és flexbox === */
+  .grid {
+    display: grid !important;
+  }
+
+  .space-y-6 > * + * {
+    margin-top: 8pt !important;
+  }
+
+  .gap-2 { gap: 4pt !important; }
+  .gap-3 { gap: 6pt !important; }
+  .gap-4 { gap: 8pt !important; }
+
+  .mb-6 { margin-bottom: 10pt !important; }
+  .mb-4 { margin-bottom: 8pt !important; }
+  .mb-3 { margin-bottom: 6pt !important; }
+
+  /* === Képzettség fejlődés === */
+  #character-sheet .mt-3.p-3.rounded {
+    border: 1px solid #ccc !important;
+    background: white !important;
+  }
+
+  /* === Oldaltörések === */
+  .page-break {
+    page-break-before: always;
+  }
+
+  /* === Emoji-k elrejtése nyomtatásban (helytakarékosság) === */
+  .section-title::before,
+  h3 span[role="img"],
+  [class*="emoji"] {
+    display: none !important;
+  }
+
+  /* === Overflow/X elrejtése === */
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  /* === Max magasság eltávolítása === */
+  .max-h-\[80vh\] {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  /* === Print-only watermark / header === */
+  #character-sheet .card-ornate::before {
+    content: '' !important;
+    display: none !important;
+  }
+
+  /* === Card-ornate gradient header eltüntetése === */
+  .card-ornate::before {
+    display: none !important;
+  }
+
+  /* === Collapsible szekciók mindig kitárva nyomtatásban === */
+  .hidden.print\:block,
+  [class*="print:block"] {
+    display: block !important;
+  }
+
+  /* === Kit info box === */
+  .col-span-2.bg-parchment-50 {
+    border: 1px solid #999 !important;
+    background: white !important;
+  }
+}
