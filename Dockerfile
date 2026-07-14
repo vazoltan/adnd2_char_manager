@@ -28,10 +28,10 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-# Copy built server
-COPY --from=server-build /app/server/dist ./dist
-COPY --from=server-build /app/server/node_modules ./node_modules
-COPY --from=server-build /app/server/package.json ./package.json
+# Copy built server (maintain same structure as local: server/dist/)
+COPY --from=server-build /app/server/dist ./server/dist
+COPY --from=server-build /app/server/node_modules ./server/node_modules
+COPY --from=server-build /app/server/package.json ./server/package.json
 
 # Copy built client
 COPY --from=client-build /app/client/dist ./client/dist
@@ -46,4 +46,4 @@ ENV DB_PATH=/app/data/adnd.db
 
 EXPOSE 3001
 
-CMD ["node", "dist/index.js"]
+CMD ["node", "server/dist/index.js"]
