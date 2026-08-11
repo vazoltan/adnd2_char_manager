@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { useCharacter } from '../hooks/useCharacter';
-import { WEAPONS, CLASS_NAMES, RACE_NAMES, NON_WEAPON_PROFICIENCIES, WEAPON_PROF_BONUS, WEAPON_PROF_DAMAGE_BONUS, calculateDexterityModifiers, calculateStrengthModifiers, ARMORS, calculateAttacksPerRound, isHeavyArmor, capDexBonusForArmor, getHeavyArmorAttackPenalty, getRaceAbilityModifiers, getMasteryCritThreshold, getMasterySpeedFactorBonus, getMasteryDieUpgrade, getMasteryData, upgradeDamageDice, getRangeCategory, getRangeCategoryLabel, RANGE_MODIFIERS, THIEF_SKILLS, calculateThiefSkills, getThiefTotalPoints, type ThiefSkillBreakdown } from '../rules/adnd2e';
+import { WEAPONS, CLASS_NAMES, RACE_NAMES, NON_WEAPON_PROFICIENCIES, WEAPON_PROF_BONUS, WEAPON_PROF_DAMAGE_BONUS, calculateDexterityModifiers, calculateStrengthModifiers, ARMORS, calculateAttacksPerRound, isHeavyArmor, capDexBonusForArmor, getHeavyArmorAttackPenalty, getRaceAbilityModifiers, getMasteryCritThreshold, getMasterySpeedFactorBonus, getMasteryDieUpgrade, getMasteryData, getWeaponProficiencyName, upgradeDamageDice, getRangeCategory, getRangeCategoryLabel, RANGE_MODIFIERS, THIEF_SKILLS, calculateThiefSkills, getThiefTotalPoints, type ThiefSkillBreakdown } from '../rules/adnd2e';
 import { getKitsForClass, getKitCombatBonuses } from '../rules/kits';
 import { useStore } from '../store/useStore';
 import CharacterTabBar, { isSpellcaster } from '../components/CharacterTabBar';
@@ -228,7 +228,7 @@ export default function CombatPage() {
     }
 
     // Weapon proficiency specialization bonus
-    const weaponName = weapon?.name;
+    const weaponName = getWeaponProficiencyName(weapon);
     const weaponProf = weaponName ? proficiencies.find((p: any) => p.type === 'weapon' && p.name === weaponName) : null;
     const profBonus = weaponProf ? WEAPON_PROF_BONUS[weaponProf.proficiency_level] || 0 : 0;
     if (profBonus !== 0) {
@@ -286,6 +286,11 @@ export default function CombatPage() {
         heavy_armor_penalty: heavyArmorAttackPenalty,
         range_category: rangeCategory,
         range_distance: rangeDistance,
+        // A kliens dobott — küldjük el a szervernek, hogy a közös napló ugyanazt mutassa
+        natural_roll: naturalRoll,
+        total,
+        result,
+        modifiers,
       });
       const logs = await api.getCombatLog(id, 20);
       setLog(logs);
@@ -311,7 +316,7 @@ export default function CombatPage() {
     const kitDmgBonus = kitBonuses.damageBonus || 0;
     const activeDmgBonus = activeAbility && currentKit?.specialAbility ? currentKit.specialAbility.damageBonus : 0;
     // Weapon proficiency specialization bonus
-    const weaponName = weapon?.name;
+    const weaponName = getWeaponProficiencyName(weapon);
     const weaponProf = weaponName ? proficiencies.find((p: any) => p.type === 'weapon' && p.name === weaponName) : null;
     const profBonus = weaponProf ? WEAPON_PROF_DAMAGE_BONUS[weaponProf.proficiency_level] || 0 : 0;
     const profLevel = weaponProf?.proficiency_level || 1;
@@ -329,11 +334,17 @@ export default function CombatPage() {
 
     // Log to server (async, doesn't block UI)
     try {
+      // Ugyanazt a bontást írjuk a naplóba is, mint amit a játékos a Harc oldalon lát
+      const dmgLogResult = `${effectiveDice}: ${totalBaseDamage}${strDmgBonus !== 0 ? ` + ${strDmgBonus} (erő)` : ''}${kitDmgBonus !== 0 ? ` + ${kitDmgBonus} (kit)` : ''}${profBonus !== 0 ? ` + ${profBonus} (fegyver képz.)` : ''}${activeDmgBonus !== 0 ? ` + ${activeDmgBonus} (képesség)` : ''} = ${totalDamage} sebzés`;
       await api.rollDamage(id, {
         weapon_id: selectedWeapon,
         weapon_name: weapon?.name || selectedWeapon,
         damage_dice: dice,
         str_bonus: strDmgBonus,
+        // A kliens dobott — küldjük el a szervernek, hogy a közös napló ugyanazt mutassa
+        natural_roll: totalBaseDamage,
+        total: totalDamage,
+        result: dmgLogResult,
       });
       const logs = await api.getCombatLog(id, 20);
       setLog(logs);
@@ -444,6 +455,20 @@ export default function CombatPage() {
     } else {
       toast.error(`🎭 ${skill.name}: ${roll}% — KUDARC! (cél: ${skill.total}%)`);
     }
+    // Logolás + broadcast a kaland-szobába (ha a karakter szobában van)
+    if (id) {
+      // A skill.modifiers (pl. ügyesség bónusz, páncélbüntetés) a modifiers JSON mezőbe kerül
+      const thiefMods: { name: string; value: number; source?: string }[] = skill.modifiers.map((m) => ({ name: m.label, value: m.value }));
+      api.logRoll(id, {
+        action_type: 'thief',
+        roll_type: 'd100',
+        natural_roll: roll,
+        total: roll,
+        target: skill.total,
+        modifiers: thiefMods,
+        result: `${skill.name}: ${roll}% — ${success ? 'SIKER' : 'KUDARC'} (cél: ${skill.total}%)`,
+      }).catch(() => {});
+    }
   };
 
   const clearLog = async () => {
@@ -542,7 +567,7 @@ export default function CombatPage() {
   const handleInitiative = async () => {
     if (!character || !id) return;
     const d10 = Math.floor(Math.random() * 10) + 1;
-    const weaponName = weapon?.name;
+    const weaponName = getWeaponProficiencyName(weapon);
     const weaponProf = weaponName ? proficiencies.find((p: any) => p.type === 'weapon' && p.name === weaponName) : null;
     const profLevel = weaponProf?.proficiency_level || 1;
     const speedFactor = weapon?.speedFactor ?? 5;
@@ -550,7 +575,11 @@ export default function CombatPage() {
     const masterySpeedBonus = getMasterySpeedFactorBonus(profLevel);
     const effectiveSpeedFactor = Math.max(0, speedFactor + masterySpeedBonus);
     const dexMod = calculateDexterityModifiers(character.dexterity);
-    const dexBonus = weapon?.type === 'missile' ? dexMod.missileAttackModifier : dexMod.reactionAdjustment;
+    // AD&D 2E: a kezdeményezésnél alacsonyabb érték = jobb (korábban cselekszik),
+    // ezért a DEX reakció-módosítót (magas ügyességnél pozitív) LE kell vonni,
+    // nem hozzáadni. A kezdeményezéshez mindig a reakció-módosító tartozik,
+    // a lövés-bónusz (missileAttackModifier) a THAC0-ra vonatkozik.
+    const dexBonus = -dexMod.reactionAdjustment;
     const total = d10 + effectiveSpeedFactor + dexBonus + kitInitiativeBonus + armorMovementPenalty + effectiveKitArmorPenalty;
     setInitiativeResult({
       d10,
@@ -564,7 +593,7 @@ export default function CombatPage() {
       total,
     });
     try {
-      await api.logInitiative(id, { d10, speed_factor: speedFactor, dex_bonus: dexBonus, kit_bonus: kitInitiativeBonus, armor_penalty: armorMovementPenalty, total, weapon_name: weapon?.name });
+      await api.logInitiative(id, { d10, speed_factor: effectiveSpeedFactor, dex_bonus: dexBonus, kit_bonus: kitInitiativeBonus, armor_penalty: armorMovementPenalty, total, weapon_name: weapon?.name });
       const logs = await api.getCombatLog(id, 20);
       setLog(logs);
     } catch {
@@ -698,7 +727,7 @@ export default function CombatPage() {
               <select value={selectedWeapon} onChange={(e) => setSelectedWeapon(e.target.value)}
                 className="select-field text-sm flex-1">
                 {WEAPONS.map((w) => {
-                  const wp = proficiencies.find((p: any) => p.type === 'weapon' && p.name === w.name);
+                  const wp = proficiencies.find((p: any) => p.type === 'weapon' && p.name === getWeaponProficiencyName(w));
                   const wApr = calculateAttacksPerRound(w, character.class_name as any, character.level, wp?.proficiency_level);
                   return (
                     <option key={w.id} value={w.id}>
@@ -738,7 +767,7 @@ export default function CombatPage() {
 
         {/* Weapon Info + Range Selector */}
         {weapon && (() => {
-          const wp = proficiencies.find((p: any) => p.type === 'weapon' && p.name === weapon?.name);
+          const wp = proficiencies.find((p: any) => p.type === 'weapon' && p.name === getWeaponProficiencyName(weapon));
           const apr = calculateAttacksPerRound(weapon, character.class_name as any, character.level, wp?.proficiency_level);
           const mastery = wp ? getMasteryData(wp.proficiency_level) : null;
           const isMissile = weapon.type === 'missile';
@@ -921,7 +950,7 @@ export default function CombatPage() {
                     </span>
                     <span className="font-bold text-gray-800 dark:text-gray-200 tabular-nums">{initiativeResult.d10}</span>
                   </div>
-                  {/* Speed factor */}
+                  {/* Speed factor — a nyers érték, a mesteri bónusz külön sorban */}
                   <div className="flex items-center justify-between py-0.5">
                     <span className="text-gray-600 dark:text-gray-400">
                       Fegyver sebesség
@@ -929,7 +958,7 @@ export default function CombatPage() {
                         <span className="text-gray-400 dark:text-black ml-1">({initiativeResult.speedFactor})</span>
                       )}
                     </span>
-                    <span className="font-medium text-gray-700 dark:text-gray-300 tabular-nums">+{initiativeResult.effectiveSpeedFactor}</span>
+                    <span className="font-medium text-gray-700 dark:text-gray-300 tabular-nums">+{initiativeResult.speedFactor}</span>
                   </div>
                   {/* Mastery speed bonus */}
                   {initiativeResult.masterySpeedBonus !== 0 && (
@@ -993,7 +1022,7 @@ export default function CombatPage() {
                         // Show the formula as a tooltip
                         const parts: string[] = [];
                         parts.push(`${initiativeResult.d10} (d10)`);
-                        if (initiativeResult.effectiveSpeedFactor > 0) parts.push(`${initiativeResult.effectiveSpeedFactor} (sebesség)`);
+                        if (initiativeResult.speedFactor > 0) parts.push(`${initiativeResult.speedFactor} (sebesség)`);
                         if (initiativeResult.masterySpeedBonus !== 0) parts.push(`${initiativeResult.masterySpeedBonus >= 0 ? '+' : ''}${initiativeResult.masterySpeedBonus} (mesteri)`);
                         if (initiativeResult.dexBonus !== 0) parts.push(`${initiativeResult.dexBonus >= 0 ? '+' : ''}${initiativeResult.dexBonus} (DEX)`);
                         if (initiativeResult.kitInitiativeBonus !== 0) parts.push(`+${initiativeResult.kitInitiativeBonus} (kit)`);
@@ -1109,7 +1138,7 @@ export default function CombatPage() {
                         {weaponData && <span className="text-black dark:text-gray-400">({weaponData.damageSM})</span>}
                       </button>
                       {weaponData && (() => {
-                        const wp = proficiencies.find((p: any) => p.type === 'weapon' && p.name === weaponData.name);
+                        const wp = proficiencies.find((p: any) => p.type === 'weapon' && p.name === getWeaponProficiencyName(weaponData));
                         const apr = calculateAttacksPerRound(weaponData, character.class_name as any, character.level, wp?.proficiency_level);
                         const mastery = wp ? getMasteryData(wp.proficiency_level) : null;
                         return (
@@ -1319,8 +1348,9 @@ export default function CombatPage() {
                 const roll = Math.floor(Math.random() * 20) + 1;
                 const success = roll === 1 ? true : roll === 20 ? false : roll <= target;
                 const raceMods = getRaceAbilityModifiers(character.race);
-                const ability = prof.ability as keyof typeof raceMods;
-                const raceMod = ability ? raceMods[ability] : 0;
+                // A prof.ability rövid kód (pl. 'str'), a raceMods kulcsai teljes nevek (pl. 'strength')
+                const raceAbilityKey = prof.ability ? ABILITY_KEYS[prof.ability] : undefined;
+                const raceMod = raceAbilityKey ? (raceMods[raceAbilityKey as keyof typeof raceMods] || 0) : 0;
                 const raceLabel = raceMod !== 0 ? `${RACE_NAMES[character.race]}` : '';
 
                 setNwpRollResult({
@@ -1331,6 +1361,23 @@ export default function CombatPage() {
                   checkMod,
                   raceMod, raceLabel,
                 });
+                // Logolás + broadcast a kaland-szobába (ha a karakter szobában van)
+                if (id) {
+                  // Képzettségi szint- és faji módosítók a modifiers JSON mezőbe kerülnek
+                  const nwpMods: { name: string; value: number; source?: string }[] = [];
+                  if (checkMod !== 0) nwpMods.push({ name: 'Képzettségi szint', value: checkMod, source: `${prof.proficiency_level}. szint` });
+                  if (raceMod !== 0) nwpMods.push({ name: 'Faji módosító', value: raceMod, source: raceLabel });
+                  api.logRoll(id, {
+                    action_type: 'nwp',
+                    roll_type: 'd20',
+                    natural_roll: roll,
+                    total: roll,
+                    target,
+                    modifiers: nwpMods,
+                    result: `${prof.name}: 1k20 (${roll}) — ${success ? 'SIKER' : 'KUDARC'} (cél: ${target})`,
+                    weapon_name: prof.name,
+                  }).catch(() => {});
+                }
               }}
               disabled={!selectedNwp}
               className="btn-primary text-sm disabled:opacity-50">

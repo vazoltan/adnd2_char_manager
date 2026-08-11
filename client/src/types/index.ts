@@ -47,6 +47,7 @@ export interface Character {
   gold: number;
   silver: number;
   copper: number;
+  gemstones: number;
   wizard_spell_slots?: string;
   priest_spell_slots?: string;
   weapon_slots: number;

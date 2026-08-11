@@ -102,8 +102,9 @@ export const api = {
   },
 
   async exportCharacter(id: string) {
-    const response = await fetch(`${API_BASE}/characters/${id}/export`);
-    return response.json();
+    // apiFetch automatikusan csatolja az Authorization headert — a nyers fetch
+    // nem tette, ezért a szerver 'Hiányzó vagy érvénytelen token' hibát adott.
+    return apiFetch<any>(`/characters/${id}/export`);
   },
 
   async importCharacter(data: any) {
@@ -178,14 +179,14 @@ export const api = {
     return apiFetch<any[]>(`/combat/${characterId}${qs}`);
   },
 
-  async rollAttack(characterId: string, data: { weapon_id?: string; weapon_name: string; weapon_type?: 'melee' | 'missile'; heavy_armor_penalty?: number; range_category?: string; range_distance?: number }) {
+  async rollAttack(characterId: string, data: { weapon_id?: string; weapon_name: string; weapon_type?: 'melee' | 'missile'; heavy_armor_penalty?: number; range_category?: string; range_distance?: number; natural_roll?: number; total?: number; result?: string; modifiers?: { name: string; value: number; source?: string }[] }) {
     return apiFetch<any>(`/combat/${characterId}/attack`, {
       method: 'POST',
       body: JSON.stringify(data),
     });
   },
 
-  async rollDamage(characterId: string, data: { weapon_id?: string; weapon_name: string; damage_dice: string; str_bonus?: number }) {
+  async rollDamage(characterId: string, data: { weapon_id?: string; weapon_name: string; damage_dice: string; str_bonus?: number; natural_roll?: number; total?: number; result?: string }) {
     return apiFetch<any>(`/combat/${characterId}/damage`, {
       method: 'POST',
       body: JSON.stringify(data),
@@ -203,6 +204,19 @@ export const api = {
     return apiFetch<{ message: string }>(`/combat/${characterId}`, {
       method: 'DELETE',
     });
+  },
+
+  // Általános dobás logolás (képzettségpróba, tolvajképesség…) — a kaland-szobába is broadcastolódik
+  async logRoll(characterId: string, data: { action_type: string; roll_type?: string; natural_roll?: number; total?: number; target?: string | number; result?: string; weapon_name?: string; notes?: string; modifiers?: { name: string; value: number; source?: string }[] }) {
+    return apiFetch<{ id: string }>(`/combat/${characterId}/log`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  // Kaland — szobatag karakterlapjának csak-olvasható lekérése (mesélői nézet)
+  async getAdventureCharacter(characterId: string) {
+    return apiFetch<any>(`/adventure/characters/${characterId}`);
   },
 
   // Spells

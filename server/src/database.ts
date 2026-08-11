@@ -291,6 +291,11 @@ export function initializeDatabase(): void {
         CREATE INDEX IF NOT EXISTS idx_hp_history_created ON hp_history(created_at);
       `,
     },
+    {
+      version: 7,
+      name: 'add_gemstones',
+      up: "ALTER TABLE characters ADD COLUMN gemstones INTEGER DEFAULT 0",
+    },
   ];
 
   // 3. Apply pending migrations

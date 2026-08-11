@@ -1,5 +1,8 @@
 # AD&D 2E Karakterkezelő — Telepítési Útmutató
 
+> **Web-only alkalmazás** — az Electron (asztali) verzió teljesen eltávolítva. Kizárólag webes telepítés (Docker vagy Node.js) támogatott.
+> A **Kaland** funkció (élő dobáslog-megosztás) Socket.IO-t használ, ami a **3001-es porton** fut az Express szerverrel közös HTTP szerveren — reverse proxy mögött a WebSocket továbbítást engedélyezni kell (lásd [Biztonsági tanácsok](#-biztonsági-tanácsok)).
+
 ## 📋 Tartalomjegyzék
 
 1. [Követelmények](#-követelmények)
@@ -15,6 +18,8 @@
 
 - **Docker** & **Docker Compose** (ajánlott)
 - VAGY **Node.js 20+** (Docker nélküli telepítéshez)
+
+> A Socket.IO (Kaland-szobák) ugyanazon a porton fut, mint az Express szerver (**3001**) — külön portot nem kell megnyitni, de reverse proxy mögött a WebSocket upgrade-et továbbítani kell.
 
 ---
 
@@ -32,6 +37,7 @@ cp .env.example .env
 docker-compose up --build
 
 # 4. Az alkalmazás elérhető: http://localhost:3001
+#    A Kaland-szobák Socket.IO kapcsolata a /socket.io útvonalon, ugyanezen a porton megy
 ```
 
 ### Háttérben futtatás
@@ -144,7 +150,9 @@ docker-compose up -d
 3. **Rendszeres backup!** Az SQLite adatbázis fájlt rendszeresen mentsd le.
 4. **Frissítsd a függőségeket!** Rendszeresen futtasd a Docker build-et a biztonsági frissítésekért.
 
-### Példa nginx reverse proxy konfigurációhoz:
+### Példa nginx reverse proxy konfigurációhoz (Kaland/Socket.IO-val):
+
+A **Kaland** funkció Socket.IO-t használ — a WebSocket upgrade-et továbbítani kell (`Upgrade` / `Connection: upgrade` fejlécek). A Socket.IO a szerverrel azonos porton (`3001`) fut, a `/socket.io` útvonalon:
 
 ```nginx
 server {
@@ -156,10 +164,19 @@ server {
 
     location / {
         proxy_pass http://127.0.0.1:3001;
+        proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+
+        # WebSocket támogatás a Kaland (Socket.IO) funkcióhoz
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
     }
 }
 ```
+
+**Fontos:** ha a Socket.IO kapcsolat nem jön létre (a Kaland fül „offline” marad), ellenőrizd, hogy a reverse proxy továbbítja-e a WebSocket upgrade-et (`Upgrade`/`Connection` fejlécek és `proxy_http_version 1.1`). Caddy esetén a WebSocket támogatás alapból be van kapcsolva, nincs extra konfiguráció.

@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { path: '/dashboard', label: 'Főoldal', icon: '🏠' },
   { path: '/characters', label: 'Karakterek', icon: '⚔️' },
   { path: '/characters/new', label: 'Új Karakter', icon: '➕' },
+  { path: '/adventure', label: 'Kaland', icon: '🗺️' },
 ];
 
 const EXPORT_FORMAT_VERSION = '1.1';

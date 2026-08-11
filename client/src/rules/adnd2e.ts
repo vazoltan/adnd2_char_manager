@@ -24,12 +24,12 @@ export function calculateStrengthModifiers(str: number, exceptional?: number): S
   const table: Record<number, number[]> = {
     // PHB STR table: [hitProbability, damageAdjustment, weightAllowance, maximumPress, bendBars]
     1: [-5, -4, 1, 1, 0],
-    2: [-3, -1, 1, 1, 0],
+    2: [-3, -2, 1, 1, 0],
     3: [-3, -1, 5, 10, 0],
     4: [-2, -1, 10, 25, 0],
-    5: [-1, 0, 10, 25, 0],
-    6: [0, 0, 15, 50, 0],
-    7: [0, 0, 30, 100, 0],
+    5: [-2, -1, 10, 25, 0],
+    6: [-1, 0, 15, 50, 0],
+    7: [-1, 0, 30, 100, 0],
     8: [0, 0, 30, 100, 0],
     9: [0, 0, 35, 115, 0],
     10: [0, 0, 40, 130, 0],
@@ -38,9 +38,9 @@ export function calculateStrengthModifiers(str: number, exceptional?: number): S
     13: [0, 0, 45, 150, 0],
     14: [0, 0, 55, 170, 0],
     15: [0, 0, 55, 170, 0],
-    16: [0, 0, 70, 195, 0],
-    17: [0, 1, 85, 220, 0],
-    18: [1, 1, 100, 255, 10],
+    16: [0, 1, 70, 195, 0],
+    17: [1, 1, 85, 220, 0],
+    18: [1, 2, 100, 255, 10],
   };
 
   if (str >= 1 && str <= 18) {
@@ -51,6 +51,30 @@ export function calculateStrengthModifiers(str: number, exceptional?: number): S
     maximumPress = row[3];
     openDoors = str <= 7 ? 1 : str <= 16 ? 2 : 3;
     bendBarsLiftGates = row[4];
+  }
+
+  // Kivételes erő (18/xx) — PHB: a felső szintű értékeket is a kivételes értékekre
+  // állítjuk, hogy a hívók (sebzés, THAC0) automatikusan a helyes bónuszt kapják.
+  if (str === 18 && exceptional !== undefined && exceptional > 0) {
+    // PHB STR tábla: [hitProbability, damageAdjustment, weightAllowance, maximumPress, bendBars]
+    let exc: number[];
+    if (exceptional <= 50) {
+      exc = [1, 3, 135, 280, 20];    // 18/01-50
+    } else if (exceptional <= 75) {
+      exc = [2, 3, 160, 305, 25];    // 18/51-75
+    } else if (exceptional <= 90) {
+      exc = [2, 4, 185, 330, 30];    // 18/76-90
+    } else if (exceptional <= 99) {
+      exc = [2, 5, 210, 380, 35];    // 18/91-99
+    } else {
+      exc = [3, 6, 240, 480, 40];    // 18/00
+    }
+    hitProbability = exc[0];
+    damageAdjustment = exc[1];
+    weightAllowance = exc[2];
+    maximumPress = exc[3];
+    bendBarsLiftGates = exc[4];
+    openDoors = 4;
   }
 
   return {
@@ -364,6 +388,17 @@ export function getMissileCategory(weaponId: string): string | null {
 }
 
 /**
+ * Visszaadja a fegyver képzettségének a nevét (amivel a harcban a bónuszok számolódnak).
+ * A közelharci dárda (javelin_melee) ugyanazt a 'Dárda' képzettséget használja, mint a
+ * dobó dárda — AD&D 2E szerint a dárda-képzettség lefedi a dobást és a közelharcot is.
+ */
+export function getWeaponProficiencyName(weapon: Weapon | undefined): string | undefined {
+  if (!weapon) return undefined;
+  if (weapon.id === 'javelin_melee') return 'Dárda';
+  return weapon.name;
+}
+
+/**
  * Format a numeric ROF value to a string (e.g. 1.5 → "3/2").
  */
 export function formatROF(value: number): string {
@@ -606,6 +641,7 @@ export const WEAPONS: Weapon[] = [
   { id: 'trident', name: 'Háromágú szigony', damageSM: '1d6+1', damageL: '3d4', speedFactor: 7, type: 'melee', size: 'large', baseProficiencyPoints: 1 },
   // === LÁNDZSÁK ===
   { id: 'javelin', name: 'Dárda', damageSM: '1d6', damageL: '1d6', speedFactor: 4, type: 'missile', size: 'medium', baseProficiencyPoints: 1, attacksPerRound: '1', range: { short: 20, medium: 40, long: 60 } },
+  { id: 'javelin_melee', name: 'Dárda (közelharc)', damageSM: '1d6', damageL: '1d6', speedFactor: 4, type: 'melee', size: 'medium', baseProficiencyPoints: 1 },
   // === NYELES FEGYVEREK (Polearmok) ===
   { id: 'glaive', name: 'Glaive', damageSM: '1d6+1', damageL: '2d4', speedFactor: 8, type: 'melee', size: 'large', baseProficiencyPoints: 2 },
   { id: 'glaive_guisarme', name: 'Glaive-guisarme', damageSM: '2d4', damageL: '2d6', speedFactor: 9, type: 'melee', size: 'large', baseProficiencyPoints: 2 },

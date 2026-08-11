@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { useCharacter } from '../hooks/useCharacter';
-import { WEAPONS, NON_WEAPON_PROFICIENCIES, RACE_NAMES, CLASS_NAMES, WEAPON_PROF_BONUS, WEAPON_PROF_DAMAGE_BONUS, calculateWeaponProfSlots, calculateNWPSlots, canSpecialise, canAdvanceWeaponProf, getMasteryData, getRaceAbilityModifiers } from '../rules/adnd2e';
+import { WEAPONS, NON_WEAPON_PROFICIENCIES, RACE_NAMES, CLASS_NAMES, WEAPON_PROF_BONUS, WEAPON_PROF_DAMAGE_BONUS, calculateWeaponProfSlots, calculateNWPSlots, canSpecialise, canAdvanceWeaponProf, getMasteryData, getWeaponProficiencyName, getRaceAbilityModifiers } from '../rules/adnd2e';
 import CharacterTabBar, { isSpellcaster } from '../components/CharacterTabBar';
 import toast from 'react-hot-toast';
 import type { Proficiency } from '../types';
@@ -55,7 +55,7 @@ export default function ProficienciesPage() {
   };
 
   const availableWeapons = WEAPONS.filter(
-    (w) => !proficiencies.find((p) => p.type === 'weapon' && p.name === w.name)
+    (w) => !proficiencies.find((p) => p.type === 'weapon' && p.name === getWeaponProficiencyName(w))
   );
 
   const handleAddWeapon = async (weaponName?: string) => {
@@ -220,7 +220,7 @@ export default function ProficienciesPage() {
                     <p className="font-crimson text-gray-600 dark:text-gray-400">
                       Sebzés: {w.damageSM} (S/M) | {w.damageL} (L) | Sebesség: {w.speedFactor} | Típus: {w.type === 'melee' ? 'Közelharc' : 'Lőfegyver'}
                     </p>
-                    <button onClick={() => handleAddWeapon(w.name)} className="btn-gold text-sm mt-2">
+                    <button onClick={() => handleAddWeapon(getWeaponProficiencyName(w) || w.name)} className="btn-gold text-sm mt-2">
                       Hozzáadás
                     </button>
                   </div>

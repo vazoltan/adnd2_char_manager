@@ -104,7 +104,7 @@ router.post('/', authMiddleware, (req: AuthRequest, res: Response) => {
     alignment, origin, backstory, experience_points, level, hit_points,
     current_hit_points, max_hit_points, strength, strength_exceptional,
     intelligence, wisdom, dexterity, constitution, charisma, gold, silver,
-    copper, weapon_slots, non_weapon_slots,
+    copper, gemstones, weapon_slots, non_weapon_slots,
   } = req.body;
 
   try {
@@ -114,15 +114,15 @@ router.post('/', authMiddleware, (req: AuthRequest, res: Response) => {
         alignment, origin, backstory, experience_points, level, hit_points,
         current_hit_points, max_hit_points, strength, strength_exceptional,
         intelligence, wisdom, dexterity, constitution, charisma, gold, silver,
-        copper, weapon_slots, non_weapon_slots
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        copper, gemstones, weapon_slots, non_weapon_slots
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id, req.userId, name, race, class_name, sub_class, kit, gender, age, height, weight,
       alignment, origin, backstory, experience_points || 0, level || 1, hit_points || 6,
       current_hit_points || hit_points || 6, max_hit_points || hit_points || 6,
       strength || 10, strength_exceptional, intelligence || 10, wisdom || 10,
       dexterity || 10, constitution || 10, charisma || 10, gold || 0, silver || 0,
-      copper || 0, weapon_slots || 4, non_weapon_slots || 4
+      copper || 0, gemstones || 0, weapon_slots || 4, non_weapon_slots || 4
     );
 
     res.status(201).json({ id, message: 'Karakter sikeresen létrehozva' });
@@ -142,7 +142,7 @@ router.put('/:id', authMiddleware, (req: AuthRequest, res: Response) => {
     'alignment', 'origin', 'backstory', 'experience_points', 'level', 'hit_points',
     'current_hit_points', 'max_hit_points', 'strength', 'strength_exceptional',
     'intelligence', 'wisdom', 'dexterity', 'constitution', 'charisma', 'gold', 'silver',
-    'copper', 'weapon_slots', 'non_weapon_slots', 'thac0', 'armor_class', 'movement',
+    'copper', 'gemstones', 'weapon_slots', 'non_weapon_slots', 'thac0', 'armor_class', 'movement',
     'wizard_spell_slots', 'priest_spell_slots', 'favorite_weapons', 'thief_skill_points',
   ];
 
@@ -433,6 +433,7 @@ function validateCharacterData(character: any): ValidationError[] {
     { name: 'gold', min: 0, max: 9999999, default: 0 },
     { name: 'silver', min: 0, max: 9999999, default: 0 },
     { name: 'copper', min: 0, max: 9999999, default: 0 },
+    { name: 'gemstones', min: 0, max: 9999999, default: 0 },
     { name: 'thac0', min: 1, max: 30, default: 20 },
     { name: 'armor_class', min: -20, max: 20, default: 10 },
     { name: 'movement', min: 1, max: 48, default: 12 },

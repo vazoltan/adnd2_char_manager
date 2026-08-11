@@ -87,19 +87,22 @@ function getStrHitBonus(str: number, strExc?: number): number {
 
 // STR damage adjustment (separate from hit bonus per PHB)
 export function getStrDamageBonus(str: number, strExc?: number): number {
+  // PHB STR sebzés-módosító tábla
   if (str <= 0) return -4;
   if (str === 1) return -4;
-  if (str === 2 || str === 3) return -1;
+  if (str === 2) return -2;
+  if (str === 3) return -1;
   if (str === 4 || str === 5) return -1;
   if (str >= 6 && str <= 15) return 0;
   if (str === 16) return 1;
   if (str === 17) return 1;
   if (str === 18) {
-    if (!strExc || strExc <= 50) return 2;
-    if (strExc <= 75) return 3;
-    if (strExc <= 90) return 4;
-    if (strExc <= 99) return 5;
-    return 6; // 18/00
+    if (!strExc) return 2;      // 18
+    if (strExc <= 50) return 3; // 18/01-50
+    if (strExc <= 75) return 3; // 18/51-75
+    if (strExc <= 90) return 4; // 18/76-90
+    if (strExc <= 99) return 5; // 18/91-99
+    return 6;                   // 18/00
   }
   return 0;
 }

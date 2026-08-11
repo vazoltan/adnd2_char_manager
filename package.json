@@ -2,8 +2,7 @@
   "name": "adnd-character-manager",
   "version": "0.9.6",
   "private": true,
-  "description": "AD&D 2nd Edition Character Manager - Teljes funkcionalitású asztali alkalmazás",
-  "main": "electron/dist/main.js",
+  "description": "AD&D 2nd Edition Character Manager - Teljes funkcionalitású webalkalmazás",
   "scripts": {
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
     "dev:server": "cd server && npm run dev",
@@ -11,29 +10,11 @@
     "build": "npm run build:server && npm run build:client",
     "build:server": "cd server && npm run build",
     "build:client": "cd client && npm run build",
-    "build:electron": "cd electron && npx -p typescript tsc",
-    "build:all": "npm run build:server && npm run build:client && npm run build:electron",
-    "electron:dev": "npm run build:all && npx electron .",
-    "rebuild": "npx electron-rebuild -f -w better-sqlite3",
-    "electron:build": "npm run build:all && npm run rebuild && node scripts/prune-server.js && npx electron-builder --win && node scripts/prune-server.js --restore",
-    "electron:build:mac": "npm run build:all && npm run rebuild && node scripts/prune-server.js && npx electron-builder --mac && node scripts/prune-server.js --restore",
-    "electron:build:linux": "npm run build:all && npm run rebuild && node scripts/prune-server.js && npx electron-builder --linux && node scripts/prune-server.js --restore",
-    "electron:build:all": "npm run build:all && npm run rebuild && node scripts/prune-server.js && npx electron-builder --win --mac --linux && node scripts/prune-server.js --restore",
     "install:all": "npm install && cd server && npm install && cd ../client && npm install",
     "test": "cd client && npm test",
     "start": "cd server && npm start"
   },
-  "dependencies": {
-    "better-sqlite3": "^11.0.0",
-    "uuid": "^9.0.1"
-  },
   "devDependencies": {
-    "@types/node": "^26.0.0",
-    "concurrently": "^10.0.3",
-    "electron": "^28.3.3",
-    "electron-builder": "^24.9.1",
-    "electron-rebuild": "^3.2.9",
-    "pngjs": "^7.0.0",
-    "typescript": "^5.4.0"
+    "concurrently": "^10.0.3"
   }
 }

@@ -1,13 +1,16 @@
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
+import http from 'http';
 import { initializeDatabase } from './database';
+import { initAdventureServer } from './adventure';
 import authRouter from './routes/auth';
 import charactersRouter from './routes/characters';
 import equipmentRouter from './routes/equipment';
 import combatRouter from './routes/combat';
 import spellsRouter from './routes/spells';
 import proficienciesRouter from './routes/proficiencies';
+import adventureRouter from './routes/adventure';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -26,6 +29,7 @@ app.use('/api/equipment', equipmentRouter);
 app.use('/api/combat', combatRouter);
 app.use('/api/spells', spellsRouter);
 app.use('/api/proficiencies', proficienciesRouter);
+app.use('/api/adventure', adventureRouter);
 
 const APP_VERSION = process.env.APP_VERSION || require('../package.json').version;
 
@@ -46,6 +50,10 @@ if (process.env.NODE_ENV === 'production') {
   });
 }
 
-app.listen(PORT, () => {
+// HTTP szerver + Socket.IO (kaland-szobák a dobáslogok valós idejű megosztásához)
+const server = http.createServer(app);
+initAdventureServer(server);
+
+server.listen(PORT, () => {
   console.log(`⚔️  AD&D 2E Character Manager Server running on http://localhost:${PORT}`);
 });

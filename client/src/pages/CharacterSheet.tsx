@@ -76,6 +76,7 @@ export default function CharacterSheet() {
     const saveKey = SAVE_KEY_MAP[label];
     if (!saveKey || !character) {
       setSavingRollResult({ label, roll, target, success: roll >= target, raceMod: 0, raceLabel: '', classMod: 0, classLabel: '' });
+      if (id) api.logRoll(id, { action_type: 'saving', roll_type: 'd20', natural_roll: roll, total: roll, target, modifiers: [], result: `${label}: ${roll} >= ${target} — ${roll >= target ? 'SIKER' : 'KUDARC'}` }).catch(() => {});
       return;
     }
     const raceMods = getRaceSavingThrowModifiers(character.race);
@@ -85,6 +86,11 @@ export default function CharacterSheet() {
     const raceLabel = raceMod !== 0 ? `${RACE_NAMES[character.race]}` : '';
     const classLabel = classMod !== 0 ? `${CLASS_NAMES[character.class_name as keyof typeof CLASS_NAMES]}` : '';
     setSavingRollResult({ label, roll, target, success: roll >= target, raceMod, raceLabel, classMod, classLabel });
+    // Faji/kaszt bónuszok a modifiers JSON mezőben — a kaland naplóban is megjelennek
+    const savingMods: { name: string; value: number; source?: string }[] = [];
+    if (raceMod !== 0) savingMods.push({ name: 'Faji módosító', value: raceMod, source: raceLabel });
+    if (classMod !== 0) savingMods.push({ name: 'Kaszt módosító', value: classMod, source: classLabel });
+    if (id) api.logRoll(id, { action_type: 'saving', roll_type: 'd20', natural_roll: roll, total: roll, target, modifiers: savingMods, result: `${label}: ${roll} >= ${target} — ${roll >= target ? 'SIKER' : 'KUDARC'}` }).catch(() => {});
   };
 
   const ABILITY_KEY_MAP: Record<string, keyof AbilityScoreModifiers> = {
@@ -102,6 +108,7 @@ export default function CharacterSheet() {
     if (!abilityKey || !character) {
       const success = roll === 1 ? true : roll === 20 ? false : roll <= target;
       setAbilityRollResult({ label, roll, target, success, raceMod: 0, raceLabel: '', classMod: 0, classLabel: '' });
+      if (id) api.logRoll(id, { action_type: 'ability', roll_type: 'd20', natural_roll: roll, total: roll, target, modifiers: [], result: `${label}: ${roll} <= ${target} — ${success ? 'SIKER' : 'KUDARC'}` }).catch(() => {});
       return;
     }
     const raceMods = getRaceAbilityModifiers(character.race);
@@ -113,6 +120,11 @@ export default function CharacterSheet() {
     // AD&D 2E: d20 ≤ tulajdonság érték = siker (1 mindig siker, 20 mindig bukás)
     const success = roll === 1 ? true : roll === 20 ? false : roll <= target;
     setAbilityRollResult({ label, roll, target, success, raceMod, raceLabel, classMod, classLabel });
+    // Faji/kaszt bónuszok a modifiers JSON mezőben — a kaland naplóban is megjelennek
+    const abilityMods: { name: string; value: number; source?: string }[] = [];
+    if (raceMod !== 0) abilityMods.push({ name: 'Faji módosító', value: raceMod, source: raceLabel });
+    if (classMod !== 0) abilityMods.push({ name: 'Kaszt módosító', value: classMod, source: classLabel });
+    if (id) api.logRoll(id, { action_type: 'ability', roll_type: 'd20', natural_roll: roll, total: roll, target, modifiers: abilityMods, result: `${label}: ${roll} <= ${target} — ${success ? 'SIKER' : 'KUDARC'}` }).catch(() => {});
   };
 
 

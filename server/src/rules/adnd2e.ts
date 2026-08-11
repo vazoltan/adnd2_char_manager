@@ -123,15 +123,15 @@ export function calculateStrengthModifiers(str: number, exceptional?: number): S
   let bendBarsLiftGates = 0;
 
   if (str >= 3 && str <= 18) {
-    // Standard values
+    // Standard values — PHB STR tábla
     const table: Record<number, [number, number, number, number, string, number]> = {
       1:  [-5, -4, 1, 1,  '1', 0],
       2:  [-3, -2, 1, 1,  '1', 0],
       3:  [-3, -1, 5, 10, '1', 0],
       4:  [-2, -1, 10, 25, '1', 0],
-      5:  [-1, 0, 10, 25, '1', 0],
-      6:  [0, 0, 15, 50, '2', 0],
-      7:  [0, 0, 30, 100, '2', 0],
+      5:  [-2, -1, 10, 25, '1', 0],
+      6:  [-1, 0, 15, 50, '2', 0],
+      7:  [-1, 0, 30, 100, '2', 0],
       8:  [0, 0, 30, 100, '2', 0],
       9:  [0, 0, 35, 115, '1/2', 0],
       10: [0, 0, 40, 130, '1/2', 0],
@@ -140,9 +140,9 @@ export function calculateStrengthModifiers(str: number, exceptional?: number): S
       13: [0, 0, 45, 150, '1/2', 0],
       14: [0, 0, 55, 170, '2', 0],
       15: [0, 0, 55, 170, '2', 0],
-      16: [0, 0, 70, 195, '2', 0],
-      17: [0, 1, 85, 220, '2', 0],
-      18: [1, 1, 100, 255, '3', 10],
+      16: [0, 1, 70, 195, '2', 0],
+      17: [1, 1, 85, 220, '2', 0],
+      18: [1, 2, 100, 255, '3', 10],
     };
 
     const row = table[str] || table[10];
@@ -154,22 +154,30 @@ export function calculateStrengthModifiers(str: number, exceptional?: number): S
     bendBarsLiftGates = row[5] as number;
   }
 
-  // Exceptional Strength (18/xx)
+  // Exceptional Strength (18/xx) — PHB: a felső szintű értékeket is a kivételes
+  // értékekre állítjuk, hogy a hívók (sebzés, THAC0) automatikusan a helyes bónuszt kapják.
   if (str === 18 && exceptional !== undefined && exceptional > 0) {
     let exc: [number, number, number, number, string, number];
     
     if (exceptional <= 50) {
-      exc = [1, 1, 100, 255, '3', 10];
+      exc = [1, 3, 135, 280, '9', 20];     // 18/01-50
     } else if (exceptional <= 75) {
-      exc = [2, 1, 150, 305, '6', 20];
+      exc = [2, 3, 160, 305, '10', 25];    // 18/51-75
     } else if (exceptional <= 90) {
-      exc = [2, 2, 200, 355, '7', 30];
+      exc = [2, 4, 185, 330, '11', 30];    // 18/76-90
     } else if (exceptional <= 99) {
-      exc = [2, 2, 250, 405, '8', 40];
+      exc = [2, 5, 210, 380, '12', 35];    // 18/91-99
     } else {
       // 18/00
-      exc = [3, 3, 300, 485, '9', 50];
+      exc = [3, 6, 240, 480, '13', 40];
     }
+
+    hitProbability = exc[0];
+    damageAdjustment = exc[1];
+    weightAllowance = exc[2];
+    maximumPress = exc[3];
+    openDoors = exc[4] as any;
+    bendBarsLiftGates = exc[5];
 
     return {
       hitProbability,
@@ -860,6 +868,7 @@ export const WEAPONS_DATABASE: Weapon[] = [
   { id: 'trident', name: 'Háromágú szigony', damageSM: '1d6+1', damageL: '3d4', speedFactor: 7, type: 'melee', size: 'large', baseProficiencyPoints: 1 },
   // === LÁNDZSÁK ===
   { id: 'javelin', name: 'Dárda', damageSM: '1d6', damageL: '1d6', speedFactor: 4, type: 'missile', size: 'medium', baseProficiencyPoints: 1, attacksPerRound: '1', range: { short: 20, medium: 40, long: 60 } },
+  { id: 'javelin_melee', name: 'Dárda (közelharc)', damageSM: '1d6', damageL: '1d6', speedFactor: 4, type: 'melee', size: 'medium', baseProficiencyPoints: 1 },
   // === NYELES FEGYVEREK (Polearmok) ===
   { id: 'glaive', name: 'Glaive', damageSM: '1d6+1', damageL: '2d4', speedFactor: 8, type: 'melee', size: 'large', baseProficiencyPoints: 2 },
   { id: 'glaive_guisarme', name: 'Glaive-guisarme', damageSM: '2d4', damageL: '2d6', speedFactor: 9, type: 'melee', size: 'large', baseProficiencyPoints: 2 },

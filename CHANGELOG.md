@@ -2,6 +2,17 @@
 
 Az AD&D 2E Karakterkezelő változásnaplója.
 
+## [0.9.7] - 2026-08-10
+
+### Eltávolítva
+- Electron asztali alkalmazás teljesen eltávolítva — az alkalmazás web-only
+- `electron/` mappa (main, preload, http-framework, splash)
+- `electron-builder.yml`, `release/` (telepítők), `scripts/` (prune, icon, after-pack), `assets/` (electron ikonok)
+- Electron scriptek és dependenciák a root `package.json`-ből (`electron`, `electron-builder`, `electron-rebuild`, `pngjs`)
+
+### Hozzáadva
+- Kaland fül (🗺️): Socket.IO szobák kóddal, élő dobás-napló megosztás a játékosok között
+
 ## [0.9.6] - 2026-06-28
 
 ### Hozzáadva
@@ -42,37 +53,6 @@ Az AD&D 2E Karakterkezelő változásnaplója.
 - Karakterek JSON importálása és exportálása
 - Dashboard a karakterek áttekintéséhez
 - Magyar nyelvű felület
-- Splash képernyő induláskor
-- Automatikus frissítés (electron-updater)
-- NSIS telepítő Windows-hoz
-
-### Megváltoztatva
-- Express keretrendszer eltávolítva, 230 soros mini HTTP keretrendszerrel helyettesítve
-- `Module._resolveFilename` interception a `require('express')` átirányításához
-- `Router` exportálás factory function-né alakítva (Express kompatibilitás)
-- `uuid` áthelyezve a root `dependencies`-be (csomagolási kompatibilitás)
-- `better-sqlite3` frissítve a legújabb verzióra
-- Build scriptek optimalizálása (prune + locale takarítás)
-- `express` és `cors` áthelyezve a `server/package.json` devDependencies-be
-
-### Eltávolítva
-- Express keretrendszer (~1.5MB futásidejű függőség)
-- `cors` middleware (a mini keretrendszer kezeli)
-- `create-express-shim.js` build script (Module interception helyettesíti)
-- `@types/express` és `@types/cors` a root devDependencies-ből
-
-### Javítva
-- Shim-prune sorrend hiba (prune most a shim létrehozás előtt fut)
-- `http-framework.js` kiterjesztés hozzáadása a `_resolveFilename` interception-hez
-- Router factory function hiba ("Class constructor MiniRouter cannot be invoked without 'new'")
-- Server node_modules nem került be az asar-ba (root dependencies megoldás)
-
-### Optimalizálva
-- Telepítő méret: 70MB (NSIS, maximum tömörítés)
-- Locale fájlok takarítása: 54 → 2 (hu, en-us), -35.6MB
-- Server node_modules pruning: 66.8MB → 12.2MB, -54.6MB
-- asar méret csökkentése (Express eltávolítás)
-- afterPack hook a locale fájlok törléséhez
 
 ## [0.1.0] - 2026-01-01
 

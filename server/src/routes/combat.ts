@@ -3,8 +3,52 @@ import { getDatabase } from '../database';
 import { v4 as uuidv4 } from 'uuid';
 import { rollD20, rollDice, getCombatModifiers, getStrDamageBonus } from '../rules/combat';
 import { getKitCombatBonuses } from '../rules/kit_bonuses';
+import { broadcastCharacterRoll } from '../adventure';
 
 const router = Router();
+
+// Általános dobás logolás (képzettségpróbák, tolvajképességek, stb.) —
+// beszúrja a combat_log-ba ÉS broadcastolja a kaland-szobába, ha a karakter szobában van.
+router.post('/:characterId/log', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const { characterId } = req.params;
+  const { action_type, roll_type, natural_roll, total, target, result, weapon_name, notes, modifiers } = req.body;
+
+  try {
+    const character = db.prepare('SELECT * FROM characters WHERE id = ?').get(characterId) as any;
+    if (!character) {
+      return res.status(404).json({ error: 'Karakter nem található' });
+    }
+
+    // A kliens által küldött módosítók (pl. faji/kaszt bónusz mentődobásnál) JSON-ként tárolva
+    const modifiersJson = Array.isArray(modifiers) && modifiers.length > 0 ? JSON.stringify(modifiers) : '[]';
+
+    const logId = uuidv4();
+    db.prepare(`
+      INSERT INTO combat_log (id, character_id, action_type, roll_type, natural_roll, modifiers, total, target, weapon_name, result, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      logId, characterId,
+      action_type || 'custom',
+      roll_type || 'd20',
+      natural_roll ?? null,
+      modifiersJson,
+      total ?? null,
+      target ?? null,
+      weapon_name || null,
+      result || '',
+      notes || null
+    );
+
+    const entry = db.prepare('SELECT * FROM combat_log WHERE id = ?').get(logId);
+    broadcastCharacterRoll(characterId, entry);
+
+    res.json({ id: logId, entry });
+  } catch (error) {
+    console.error('Roll log error:', error);
+    res.status(500).json({ error: 'Hiba a dobás naplózásakor' });
+  }
+});
 
 // Get combat log for a character
 router.get('/:characterId', (req: Request, res: Response) => {
@@ -25,7 +69,7 @@ router.get('/:characterId', (req: Request, res: Response) => {
 router.post('/:characterId/attack', (req: Request, res: Response) => {
   const db = getDatabase();
   const { characterId } = req.params;
-  const { weapon_id, weapon_name, heavy_armor_penalty, range_category, range_distance } = req.body;
+  const { weapon_id, weapon_name, heavy_armor_penalty, range_category, range_distance, natural_roll: clientNaturalRoll, total: clientTotal, result: clientResult, modifiers: clientModifiers } = req.body;
 
   try {
     const character = db.prepare('SELECT * FROM characters WHERE id = ?').get(characterId) as any;
@@ -79,8 +123,10 @@ router.post('/:characterId/attack', (req: Request, res: Response) => {
         modifiers.totalModifier += rangeMod;
       }
     }
-    const naturalRoll = rollD20();
-    const total = naturalRoll + modifiers.totalModifier;
+    // A kliens már dobott (hogy a harc oldal és a közös napló ugyanazt mutassa) —
+    // használjuk az értékeit, csak külső hívásnál dobunk szerver oldalon.
+    const naturalRoll = typeof clientNaturalRoll === 'number' ? clientNaturalRoll : rollD20();
+    const total = typeof clientTotal === 'number' ? clientTotal : naturalRoll + modifiers.totalModifier;
     const thac0 = character.thac0 || 20;
 
     const isCrit = naturalRoll === 20;
@@ -92,17 +138,28 @@ router.post('/:characterId/attack', (req: Request, res: Response) => {
     const acHit = thac0 - total;
     const hitsAny = acHit <= 0;
 
-    let result = '';
-    if (isCrit) result = 'KRITIKUS TALÁLAT!';
-    else if (isFumble) result = 'Természetes 1 - Elhibázás!';
-    else if (hitsAny) result = `Találat! Üti a(z) ${acHit} AC-t vagy jobbat!`;
-    else result = `Találat! Üti a(z) ${acHit} AC-t vagy rosszabbat!`;
+    let result = clientResult || '';
+    if (!result) {
+      if (isCrit) result = 'KRITIKUS TALÁLAT!';
+      else if (isFumble) result = 'Természetes 1 - Elhibázás!';
+      else if (hitsAny) result = `Találat! Üti a(z) ${acHit} AC-t vagy jobbat!`;
+      else result = `Találat! Üti a(z) ${acHit} AC-t vagy rosszabbat!`;
+    }
+
+    // Ha a kliens küldte a módosítóit (amiket ő számolt, pl. fegyver képzettség, aktív képesség),
+    // azokat tároljuk, hogy a napló chip-jei egyezzenek az összeggel.
+    const attackModifiersJson = Array.isArray(clientModifiers) && clientModifiers.length > 0
+      ? JSON.stringify(clientModifiers)
+      : JSON.stringify(modifiers.modifiersList);
 
     const logId = uuidv4();
     db.prepare(`
       INSERT INTO combat_log (id, character_id, action_type, roll_type, natural_roll, modifiers, total, target, weapon_name, result)
       VALUES (?, ?, 'attack', 'd20', ?, ?, ?, ?, ?, ?)
-    `).run(logId, characterId, naturalRoll, JSON.stringify(modifiers.modifiersList), total, `AC ${acHit}`, weapon_name, result);
+    `).run(logId, characterId, naturalRoll, attackModifiersJson, total, `AC ${acHit}`, weapon_name, result);
+
+    const entry = db.prepare('SELECT * FROM combat_log WHERE id = ?').get(logId);
+    broadcastCharacterRoll(characterId, entry);
 
     res.json({
       id: logId,
@@ -126,7 +183,7 @@ router.post('/:characterId/attack', (req: Request, res: Response) => {
 router.post('/:characterId/damage', (req: Request, res: Response) => {
   const db = getDatabase();
   const { characterId } = req.params;
-  const { weapon_id, weapon_name, damage_dice } = req.body;
+  const { weapon_id, weapon_name, damage_dice, natural_roll: clientBaseRoll, total: clientDamageTotal, result: clientResult } = req.body;
 
   try {
     const character = db.prepare('SELECT * FROM characters WHERE id = ?').get(characterId) as any;
@@ -135,7 +192,9 @@ router.post('/:characterId/damage', (req: Request, res: Response) => {
     }
 
     const dice = damage_dice || '1d8';
-    const baseDamage = rollDice(dice);
+    // A kliens már dobott (hogy a harc oldal és a közös napló ugyanazt mutassa) —
+    // használjuk az értékeit, csak külső hívásnál dobunk szerver oldalon.
+    const baseDamage = typeof clientBaseRoll === 'number' ? clientBaseRoll : rollDice(dice);
     // Automatikus STR sebzés bónusz számítás a PHB táblázat alapján
     const strDmgBonus = getStrDamageBonus(character.strength, character.strength_exceptional);
 
@@ -146,18 +205,25 @@ router.post('/:characterId/damage', (req: Request, res: Response) => {
       if (kitBonuses.damageBonus) kitDmgBonus = kitBonuses.damageBonus;
     }
 
-    const totalDamage = Math.max(0, baseDamage + strDmgBonus + kitDmgBonus);
+    const totalDamage = typeof clientDamageTotal === 'number' ? clientDamageTotal : Math.max(0, baseDamage + strDmgBonus + kitDmgBonus);
 
     const dmgModifiers = [{ name: 'Erő sebzés', value: strDmgBonus, source: `STR ${character.strength}` }];
     if (kitDmgBonus !== 0) {
       dmgModifiers.push({ name: 'Kit bónusz', value: kitDmgBonus, source: character.kit });
     }
 
+    // Ha a kliens küldött eredményszöveget (amit a Harc oldalon látott), azt tároljuk —
+    // különben szerver oldalon állítjuk elő.
+    const dmgResultStr = clientResult || `${dice}: ${baseDamage}${strDmgBonus !== 0 ? ` + ${strDmgBonus}` : ''}${kitDmgBonus !== 0 ? ` + ${kitDmgBonus} (kit)` : ''} = ${totalDamage} sebzés`;
+
     const logId = uuidv4();
     db.prepare(`
       INSERT INTO combat_log (id, character_id, action_type, roll_type, natural_roll, modifiers, total, weapon_name, result)
       VALUES (?, ?, 'damage', ?, ?, ?, ?, ?, ?)
-    `).run(logId, characterId, dice, baseDamage, JSON.stringify(dmgModifiers), totalDamage, weapon_name, `${dice}: ${baseDamage}${strDmgBonus !== 0 ? ` + ${strDmgBonus}` : ''}${kitDmgBonus !== 0 ? ` + ${kitDmgBonus} (kit)` : ''} = ${totalDamage} sebzés`);
+    `).run(logId, characterId, dice, baseDamage, JSON.stringify(dmgModifiers), totalDamage, weapon_name, dmgResultStr);
+
+    const entry = db.prepare('SELECT * FROM combat_log WHERE id = ?').get(logId);
+    broadcastCharacterRoll(characterId, entry);
 
     res.json({
       id: logId,
@@ -192,7 +258,9 @@ router.post('/:characterId/initiative', (req: Request, res: Response) => {
     }
 
     let resultStr = `Kezdeményezés: 1d10(${d10}) + sebesség(+${speed_factor})`;
-    if (dex_bonus !== 0) resultStr += ` + DEX(${dex_bonus >= 0 ? '+' : ''}${dex_bonus})`;
+    // A DEX bónusz a kezdeményezésnél levonás (alacsonyabb = korábban cselekszik),
+    // a kliens már negált értéket küld (pl. DEX 18 → -2), így a jel helyesen jelenik meg.
+    if (dex_bonus !== 0) resultStr += ` ${dex_bonus > 0 ? '+' : '-'} DEX(${Math.abs(dex_bonus)})`;
     if (kit_bonus && kit_bonus !== 0) resultStr += ` + Kit(${kit_bonus >= 0 ? '+' : ''}${kit_bonus})`;
     if (armor_penalty && armor_penalty !== 0) resultStr += ` + Páncél(+${armor_penalty})`;
     resultStr += ` = ${total}`;
@@ -202,6 +270,9 @@ router.post('/:characterId/initiative', (req: Request, res: Response) => {
       INSERT INTO combat_log (id, character_id, action_type, roll_type, natural_roll, modifiers, total, weapon_name, result)
       VALUES (?, ?, 'initiative', 'd10', ?, ?, ?, ?, ?)
     `).run(logId, characterId, d10, JSON.stringify(modifiers), total, weapon_name || '', resultStr);
+
+    const entry = db.prepare('SELECT * FROM combat_log WHERE id = ?').get(logId);
+    broadcastCharacterRoll(characterId, entry);
 
     res.json({ id: logId });
   } catch (error) {

@@ -5,12 +5,24 @@ import { WEAPONS, ARMORS, RACE_NAMES, CLASS_NAMES, calculateAttacksPerRound } fr
 import { WEAPON_DESCRIPTIONS, ARMOR_DESCRIPTIONS } from '../rules/descriptions';
 import CharacterTabBar, { isSpellcaster } from '../components/CharacterTabBar';
 import { useCharacter } from '../hooks/useCharacter';
+import { useStore } from '../store/useStore';
 import toast from 'react-hot-toast';
 import type { Equipment } from '../types';
+
+// Szerkeszthető pénznemek a pénztárca boxban
+const CURRENCIES = [
+  { field: 'gold', label: 'Arany', icon: '🪙' },
+  { field: 'silver', label: 'Ezüst', icon: '🥈' },
+  { field: 'copper', label: 'Réz', icon: '🟤' },
+  { field: 'gemstones', label: 'Drágakő', icon: '💎' },
+] as const;
+
+type CurrencyField = typeof CURRENCIES[number]['field'];
 
 export default function EquipmentPage() {
   const { id } = useParams<{ id: string }>();
   const { character, loading } = useCharacter(id);
+  const setCachedCharacter = useStore((s) => s.setCachedCharacter);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
   const [loadingEq, setLoadingEq] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -20,6 +32,8 @@ export default function EquipmentPage() {
   const [customValue, setCustomValue] = useState<number>(0);
   const [selectedPreset, setSelectedPreset] = useState('');
   const [infoModal, setInfoModal] = useState<{ type: 'weapon' | 'armor'; key: string } | null>(null);
+  // Szerkesztés alatt álló pénznem (field + pillanatnyi input érték)
+  const [editingCurrency, setEditingCurrency] = useState<{ field: CurrencyField; value: number } | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -103,6 +117,20 @@ export default function EquipmentPage() {
     }
   };
 
+  // Pénznem szerkesztés mentése (kattintás → input, Enter/blur ment, Escape visszavon)
+  const saveCurrency = async (field: CurrencyField, rawValue: number) => {
+    setEditingCurrency(null);
+    if (!id || !character) return;
+    const value = Math.max(0, Math.floor(rawValue) || 0);
+    try {
+      await api.updateCharacter(id, { [field]: value });
+      if (id && character) setCachedCharacter(id, { ...character, [field]: value });
+      toast.success('Pénz frissítve');
+    } catch {
+      toast.error('Hiba a pénz mentésekor');
+    }
+  };
+
   if ((loading || loadingEq) && !character) return <div className="text-center py-12 font-crimson text-black">Betöltés...</div>;
   if (!character) return null;
 
@@ -122,18 +150,56 @@ export default function EquipmentPage() {
         </div>
       </div>
 
-      {/* Weight Summary */}
+      {/* Súly + Pénztárca összefoglaló */}
       <div className="card">
-        <div className="grid grid-cols-3 gap-4 text-center">
-          <div className="stat-box">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+          <div className="stat-box text-center">
             <div className="text-lg font-bold font-cinzel text-adnd-red dark:text-adnd-gold">{totalWeight} font</div>
             <div className="text-xs font-cinzel text-black">Összsúly</div>
           </div>
-          <div className="stat-box">
-            <div className="text-lg font-bold font-cinzel text-adnd-red dark:text-adnd-gold">{character.gold || 0}</div>
-            <div className="text-xs font-cinzel text-black">Arany</div>
+          <div className="rounded border-2 border-adnd-gold/40 bg-parchment-50 dark:bg-gray-800 p-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-cinzel font-bold text-adnd-red dark:text-adnd-gold">💰 Pénztárca</span>
+              <span className="text-[10px] font-crimson text-gray-400">Kattints a szerkesztéshez</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {CURRENCIES.map((c) => {
+                const isEditing = editingCurrency?.field === c.field;
+                const value = character[c.field] ?? 0;
+                return (
+                  <div key={c.field}
+                    className="text-center rounded border border-parchment-300 dark:border-gray-600 bg-white/60 dark:bg-gray-700/50 p-1.5 cursor-pointer hover:ring-2 hover:ring-adnd-gold/50 transition-all duration-150"
+                    title={`${c.label} szerkesztése`}
+                    onClick={() => setEditingCurrency({ field: c.field, value })}>
+                    {isEditing ? (
+                      <input
+                        type="number"
+                        min={0}
+                        value={editingCurrency!.value}
+                        autoFocus
+                        onChange={(e) => setEditingCurrency({ field: c.field, value: parseInt(e.target.value) || 0 })}
+                        onBlur={() => saveCurrency(c.field, editingCurrency!.value)}
+                        onKeyDown={(e) => {
+                          // Enter: csak blur-t váltunk ki — az onBlur ment egyszer, így nincs dupla mentés
+                          if (e.key === 'Enter') e.currentTarget.blur();
+                          if (e.key === 'Escape') setEditingCurrency(null);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="input-field text-center text-lg font-bold py-0.5 w-full" />
+                    ) : (
+                      <>
+                        <div className="text-lg font-bold font-cinzel text-adnd-red dark:text-adnd-gold leading-tight">
+                          {value.toLocaleString()}
+                        </div>
+                        <div className="text-[10px] font-cinzel text-black">{c.icon} {c.label}</div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div className="stat-box">
+          <div className="stat-box text-center">
             <div className="text-lg font-bold font-cinzel text-adnd-red dark:text-adnd-gold">{equipment.length}</div>
             <div className="text-xs font-cinzel text-black">Tárgyak</div>
           </div>
@@ -330,7 +396,7 @@ export default function EquipmentPage() {
                     <div className="grid grid-cols-4 gap-2 mb-3">
                       <div className="bg-parchment-100 dark:bg-gray-700/50 p-2 rounded">
                         <span className="font-cinzel text-xs text-black">Típus:</span>
-                        <span className="font-crimson text-sm ml-1">{(data as any).type === 'melee' ? 'Közelharc' : 'Lőfegyver'}</span>
+                        <span className="font-crimson text-sm ml-1">{((data as any).type === 'melee' || (data as any).type === 'Közeli') ? 'Közelharc' : 'Lőfegyver'}</span>
                       </div>
                       <div className="bg-parchment-100 dark:bg-gray-700/50 p-2 rounded">
                         <span className="font-cinzel text-xs text-black">Méret:</span>
