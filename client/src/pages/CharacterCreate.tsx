@@ -55,6 +55,15 @@ export default function CharacterCreate() {
   const [selectedMethodId, setSelectedMethodId] = useState<MethodId>('method_iv');
   const [backstoryKeywords, setBackstoryKeywords] = useState('');
   const [generating, setGenerating] = useState(false);
+  const [generatedStats, setGeneratedStats] = useState<{
+    strength: number;
+    strength_exceptional?: number | '';
+    intelligence: number;
+    wisdom: number;
+    dexterity: number;
+    constitution: number;
+    charisma: number;
+  } | null>(null);
 
   const set = (field: keyof Form, value: any) => setForm((prev) => ({ ...prev, [field]: value }));
 
@@ -327,6 +336,8 @@ Kérlek, írj meg egy egyedi, hangulatos háttértörténetet ezek alapján!`;
           <AbilityScoreGenerator
             defaultMethodId={selectedMethodId}
             onMethodChange={(id) => setSelectedMethodId(id)}
+            initialStats={generatedStats}
+            onStatsChange={(stats) => setGeneratedStats(stats)}
             onAccept={(stats) => {
               setForm(prev => ({
                 ...prev,
@@ -607,8 +618,22 @@ Kérlek, írj meg egy egyedi, hangulatos háttértörténetet ezek alapján!`;
           <button onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0}
             className="btn-secondary disabled:opacity-50">← Vissza</button>
           {step < steps.length - 1 ? (
-            <button onClick={() => setStep(step + 1)}
-              disabled={step === 3 && !meetsClassPrereqs(form.class_name).ok}
+            <button onClick={() => {
+              if (step === 1 && generatedStats) {
+                setForm(prev => ({
+                  ...prev,
+                  strength: generatedStats.strength,
+                  strength_exceptional: generatedStats.strength_exceptional || '',
+                  intelligence: generatedStats.intelligence,
+                  wisdom: generatedStats.wisdom,
+                  dexterity: generatedStats.dexterity,
+                  constitution: generatedStats.constitution,
+                  charisma: generatedStats.charisma,
+                }));
+              }
+              setStep(step + 1);
+            }}
+              disabled={(step === 1 && !generatedStats) || (step === 3 && !meetsClassPrereqs(form.class_name).ok)}
               className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed">Következő →</button>
           ) : (
             <button onClick={handleSubmit} disabled={saving} className="btn-gold disabled:opacity-50">

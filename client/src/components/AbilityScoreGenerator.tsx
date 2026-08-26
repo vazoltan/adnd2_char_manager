@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   GENERATION_METHODS, generateStats, rollExceptionalStrength, getRecommendedClasses, CLASS_NAMES,
   calculateStrengthModifiers, calculateDexterityModifiers, calculateConstitutionModifiers,
@@ -24,6 +24,24 @@ interface AbilityScoreGeneratorProps {
   onCancel?: () => void;
   defaultMethodId?: MethodId;
   onMethodChange?: (methodId: MethodId) => void;
+  initialStats?: {
+    strength: number;
+    strength_exceptional?: number | '';
+    intelligence: number;
+    wisdom: number;
+    dexterity: number;
+    constitution: number;
+    charisma: number;
+  } | null;
+  onStatsChange?: (stats: {
+    strength: number;
+    strength_exceptional?: number;
+    intelligence: number;
+    wisdom: number;
+    dexterity: number;
+    constitution: number;
+    charisma: number;
+  }) => void;
 }
 
 type MethodId = 'method_i' | 'method_ii' | 'method_iii' | 'method_iv' | 'method_v' | 'point_buy';
@@ -247,7 +265,7 @@ function MethodDescription({ method }: { method: GenerationMethod }) {
 // FŐ KOMPONENS
 // ============================================================
 
-export default function AbilityScoreGenerator({ onAccept, onCancel, defaultMethodId, onMethodChange }: AbilityScoreGeneratorProps) {
+export default function AbilityScoreGenerator({ onAccept, onCancel, defaultMethodId, onMethodChange, initialStats, onStatsChange }: AbilityScoreGeneratorProps) {
   const [methodId, setMethodId] = useState<MethodId>(defaultMethodId || 'method_iv');
 
   const handleMethodChange = (newId: MethodId) => {
@@ -275,6 +293,9 @@ export default function AbilityScoreGenerator({ onAccept, onCancel, defaultMetho
   const [sortMethodIvBySum, setSortMethodIvBySum] = useState(false);
   const [minRequirements, setMinRequirements] = useState<Record<string, number>>({});
   const [showFilter, setShowFilter] = useState(false);
+
+  // Track previous methodId to distinguish mount from method change
+  const prevMethodIdRef = useRef(methodId);
 
   const method = GENERATION_METHODS.find(m => m.id === methodId)!;
   const isPointBuy = methodId === 'point_buy';
@@ -340,9 +361,8 @@ export default function AbilityScoreGenerator({ onAccept, onCancel, defaultMetho
         if (!isInOrder) {
           const values = STAT_KEYS.map(k => newStatSet[k].total);
           setAvailableValues(values);
-          const sorted = [...values].sort((a, b) => b - a);
           const defaultAssign: Record<string, number> = {};
-          STAT_KEYS.forEach((k, i) => { defaultAssign[k] = sorted[i] || 8; });
+          STAT_KEYS.forEach((k, i) => { defaultAssign[k] = values[i] || 8; });
           setAssignedValues(defaultAssign);
         } else {
           const defaultAssign: Record<string, number> = {};
@@ -356,11 +376,74 @@ export default function AbilityScoreGenerator({ onAccept, onCancel, defaultMetho
     return () => clearInterval(animInterval);
   }, [method, methodId, isInOrder]);
 
-  // Auto-roll on method change
+  // 1) Restore from initialStats on mount (idempotent — safe for Strict Mode double-fire)
   useEffect(() => {
+    if (!initialStats) return;
+    setAssignedValues({
+      strength: initialStats.strength,
+      dexterity: initialStats.dexterity,
+      constitution: initialStats.constitution,
+      intelligence: initialStats.intelligence,
+      wisdom: initialStats.wisdom,
+      charisma: initialStats.charisma,
+    });
+    setAvailableValues(STAT_KEYS.map(k => {
+      const map: Record<string, number> = {
+        strength: initialStats.strength, dexterity: initialStats.dexterity,
+        constitution: initialStats.constitution, intelligence: initialStats.intelligence,
+        wisdom: initialStats.wisdom, charisma: initialStats.charisma,
+      };
+      return map[k] || 0;
+    }));
+    if (initialStats.strength === 18 && initialStats.strength_exceptional) {
+      const exc = typeof initialStats.strength_exceptional === 'number'
+        ? initialStats.strength_exceptional
+        : parseInt(String(initialStats.strength_exceptional));
+      setExceptionalStr({ roll: exc, label: String(initialStats.strength_exceptional) });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 2) Auto-roll on first mount when there is no initialStats
+  useEffect(() => {
+    if (initialStats) return;
+    const timer = setTimeout(() => doRollAll(), 200);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 3) Auto-roll on method change (skip on mount — prevMethodIdRef starts equal to methodId)
+  useEffect(() => {
+    if (prevMethodIdRef.current === methodId) return;
+    prevMethodIdRef.current = methodId;
     const timer = setTimeout(() => doRollAll(), 200);
     return () => clearTimeout(timer);
   }, [methodId]);
+
+  // Report current stats to parent
+  useEffect(() => {
+    if (isPointBuy) {
+      onStatsChange?.({
+        strength: pointValues.strength,
+        strength_exceptional: exceptionalStr ? exceptionalStr.label === '00' ? 100 : parseInt(exceptionalStr.roll.toString()) : undefined,
+        intelligence: pointValues.intelligence,
+        wisdom: pointValues.wisdom,
+        dexterity: pointValues.dexterity,
+        constitution: pointValues.constitution,
+        charisma: pointValues.charisma,
+      });
+    } else if (Object.keys(assignedValues).length === 6) {
+      onStatsChange?.({
+        strength: assignedValues.strength || 8,
+        strength_exceptional: exceptionalStr ? exceptionalStr.label === '00' ? 100 : parseInt(exceptionalStr.roll.toString()) : undefined,
+        intelligence: assignedValues.intelligence || 8,
+        wisdom: assignedValues.wisdom || 8,
+        dexterity: assignedValues.dexterity || 8,
+        constitution: assignedValues.constitution || 8,
+        charisma: assignedValues.charisma || 8,
+      });
+    }
+  }, [assignedValues, pointValues, exceptionalStr, isPointBuy]);
 
   const handleSelectSet = (index: number) => {
     const selected = sets[index];
@@ -370,9 +453,8 @@ export default function AbilityScoreGenerator({ onAccept, onCancel, defaultMetho
 
     const values = STAT_KEYS.map(k => selected[k].total);
     setAvailableValues(values);
-    const sorted = [...values].sort((a, b) => b - a);
     const defaultAssign: Record<string, number> = {};
-    STAT_KEYS.forEach((k, i) => { defaultAssign[k] = sorted[i] || 8; });
+    STAT_KEYS.forEach((k, i) => { defaultAssign[k] = values[i] || 8; });
     setAssignedValues(defaultAssign);
   };
 
@@ -743,7 +825,7 @@ export default function AbilityScoreGenerator({ onAccept, onCancel, defaultMetho
               📍 Értékek elosztása — kattints egy tulajdonságra, majd válaszd ki az értéket
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {availableValues.sort((a, b) => b - a).map((v, i) => {
+              {availableValues.map((v, i) => {
                 const isUsed = Object.values(assignedValues).includes(v);
                 return (
                   <button key={i}
@@ -779,9 +861,12 @@ export default function AbilityScoreGenerator({ onAccept, onCancel, defaultMetho
   // ============================================================
 
   const renderStatsPanel = () => {
-    const vals = isPointBuy
-      ? Object.values(pointValues)
-      : Object.values(assignedValues);
+    const statEntries = STAT_KEYS.map(k => ({
+      key: k,
+      label: STAT_LABELS[k].short,
+      value: isPointBuy ? (pointValues[k] || 8) : (assignedValues[k] || 0),
+    }));
+    const vals = statEntries.map(e => e.value);
     if (vals.length === 0 || vals.every(v => v === 0)) return null;
 
     const s = vals.reduce((a, b) => a + b, 0);
@@ -818,17 +903,25 @@ export default function AbilityScoreGenerator({ onAccept, onCancel, defaultMetho
               <div className="text-[10px] font-crimson text-black dark:text-gray-400">Min</div>
             </div>
           </div>
-          {/* Visual bar */}
-          <div className="mt-2 flex gap-0.5 h-2">
-            {vals.sort((a, b) => b - a).map((v, i) => (
-              <div key={i} className="flex-1 rounded-sm transition-all"
-                style={{
-                  backgroundColor: v >= 15 ? '#16a34a' : v >= 12 ? '#b8860b' : v >= 9 ? '#6b7280' : '#dc2626',
-                  opacity: 0.7 + (v / 18) * 0.3,
-                  height: `${(v / 18) * 100}%`,
-                  alignSelf: 'flex-end',
-                }}
-              />
+          {/* Visual bar — STAT_KEYS order: STR DEX CON INT WIS CHA */}
+          <div className="mt-2 flex gap-1 h-16 items-end">
+            {statEntries.map(({ key, label, value }) => (
+              <div key={key} className="flex-1 flex flex-col items-center gap-0.5">
+                <span className="text-[8px] font-cinzel font-bold text-gray-600 dark:text-gray-400 leading-none">
+                  {value}
+                </span>
+                <div className="w-full rounded-sm transition-all"
+                  style={{
+                    backgroundColor: value >= 15 ? '#16a34a' : value >= 12 ? '#b8860b' : value >= 9 ? '#6b7280' : '#dc2626',
+                    opacity: 0.7 + (value / 18) * 0.3,
+                    height: `${(value / 18) * 100}%`,
+                    minHeight: value > 0 ? '4px' : '0px',
+                  }}
+                />
+                <span className="text-[8px] font-cinzel font-bold text-gray-500 dark:text-gray-400 leading-none">
+                  {label}
+                </span>
+              </div>
             ))}
           </div>
         </div>
@@ -911,7 +1004,7 @@ export default function AbilityScoreGenerator({ onAccept, onCancel, defaultMetho
         <div className="lg:col-span-5">
           <div className="p-4 rounded-xl border-2 border-parchment-300 dark:border-gray-600 bg-white/80 dark:bg-gray-800/80 shadow-sm min-h-[300px]"
             style={{ boxShadow: 'inset 0 0 20px rgba(0,0,0,0.03)' }}>
-            {!statSet && !isPointBuy && sets.length === 0 ? (
+            {!statSet && !isPointBuy && sets.length === 0 && Object.keys(assignedValues).length === 0 ? (
               <div className="flex items-center justify-center h-48">
                 <div className="text-center">
                   <div className="text-4xl mb-2 animate-bounce">🎲</div>
@@ -930,15 +1023,9 @@ export default function AbilityScoreGenerator({ onAccept, onCancel, defaultMetho
 
       {/* Action buttons */}
       <div className="flex justify-end items-center pt-4 border-t border-parchment-300 dark:border-gray-600">
-          {!isPointBuy && (
-            <button onClick={doRollAll} disabled={isRolling}
-              className="px-4 py-2 rounded-lg border-2 border-adnd-gold/40 text-adnd-gold font-cinzel text-xs font-bold hover:bg-adnd-gold/10 transition-all disabled:opacity-40">
-              🎲 Újradobás
-            </button>
-          )}
-          <button onClick={handleConfirm} disabled={!canAccept || isRolling}
-            className="px-5 py-2 rounded-lg bg-adnd-gold text-gray-900 font-cinzel text-xs font-bold hover:bg-adnd-gold/90 transition-all disabled:opacity-40 shadow-md">
-            ✅ Elfogadás
+          <button onClick={() => doRollAll()} disabled={isRolling}
+            className="px-4 py-2 rounded-lg border-2 border-adnd-gold/40 text-adnd-gold font-cinzel text-xs font-bold hover:bg-adnd-gold/10 transition-all disabled:opacity-40">
+            🎲 Újradobás
           </button>
       </div>
     </div>
